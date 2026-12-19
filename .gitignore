@@ -1,15 +1,18 @@
-
-# Python
-__pycache__/
-*.py[cod]
-.venv/
-venv/
+# PHP / Laravel
+vendor/
 .env
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
+.env.backup
+.env.production
+.phpunit.result.cache
+bootstrap/cache/*.php
+storage/logs/*.log
+storage/framework/cache/data/*
+storage/framework/sessions/*
+storage/framework/views/*
+public/hot
+public/storage
 
-# Node.js
+# Node.js (React / Vite)
 node_modules/
 dist/
 .env.local

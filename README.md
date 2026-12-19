@@ -19,8 +19,8 @@ ColocDZ permet à des groupes (colocataires, amis, étudiants ou voyageurs) de g
 ## Technologies utilisées
 
 - **Frontend :** React + Vite
-- **Backend :** Python + FastAPI
-- **Base de données :** PostgreSQL
+- **Backend :** PHP + Laravel
+- **Base de données :** MySQL
 
 ## Structure du projet
 
