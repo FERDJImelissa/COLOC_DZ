@@ -35,4 +35,8 @@ return [
         ],
     ],
 
+    'exchange_rate' => [
+        'ca_bundle' => env('EXCHANGE_RATE_CA_BUNDLE'),
+    ],
+
 ];
