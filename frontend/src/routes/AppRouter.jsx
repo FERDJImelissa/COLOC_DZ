@@ -7,6 +7,7 @@ import ForgotPassword from "../pages/auth/ForgotPassword";
 import ResetPassword from "../pages/auth/ResetPassword";
 import Dashboard from "../pages/dashboard/Dashboard";
 import Groups from "../pages/groups/Groups";
+import GroupDetails from "../pages/groups/GroupDetails";
 import { GroupsProvider } from "../context/GroupsContext";
 import ProtectedRoute from "./ProtectedRoute";
 
@@ -28,6 +29,7 @@ function AppRouter() {
                     <Route element={<ProtectedRoute />}>
                         <Route path="/dashboard" element={<Dashboard />} />
                         <Route path="/groups" element={<Groups />} />
+                        <Route path="/groups/:id" element={<GroupDetails />} />
                     </Route>
                 </Routes>
             </GroupsProvider>
