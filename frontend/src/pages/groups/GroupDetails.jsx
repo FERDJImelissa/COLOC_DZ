@@ -8,6 +8,7 @@ import EmptyState from "../../components/common/EmptyState";
 import Input from "../../components/common/Input";
 import Loading from "../../components/common/Loading";
 import Modal from "../../components/common/Modal";
+import ExpensesTab from "../../components/groups/ExpensesTab";
 import { useAuth } from "../../hooks/useAuth";
 import { useGroups } from "../../context/GroupsContext";
 import groupsService from "../../services/groupsService";
@@ -152,6 +153,10 @@ function GroupDetails() {
     const loadGroupDetails = useCallback(() => {
         setIsLoading(true);
         setLoadError(null);
+        setReloadKey((prev) => prev + 1);
+    }, []);
+
+    const handleFinanceChanged = useCallback(() => {
         setReloadKey((prev) => prev + 1);
     }, []);
 
@@ -933,14 +938,21 @@ function GroupDetails() {
                     </section>
                 )}
 
-                {(activeTab === "expenses" ||
-                    activeTab === "balances" ||
+                {activeTab === "expenses" && (
+                    <ExpensesTab
+                        group={group}
+                        currentUserId={user?.id}
+                        onFinanceChanged={handleFinanceChanged}
+                    />
+                )}
+
+                {(activeTab === "balances" ||
                     activeTab === "settlements" ||
                     activeTab === "history") && (
                     <section className="group-section-card">
                         <EmptyState
                             title="Module à venir"
-                            description="Cette section (dépenses, soldes, remboursements et historique) sera disponible dans la prochaine étape."
+                            description="Cette section (soldes, remboursements et historique) sera disponible dans la prochaine étape."
                         />
                     </section>
                 )}
