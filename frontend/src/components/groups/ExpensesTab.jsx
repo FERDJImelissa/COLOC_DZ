@@ -469,8 +469,21 @@ function ExpensesTab({ group, currentUserId, onFinanceChanged }) {
             .filter((m) => selectedParticipants[m.id])
             .map((m) => m.id);
 
-        if (!title.trim()) {
+        const trimmedTitle = title.trim();
+        if (!trimmedTitle) {
             setFormError("Le nom de la dépense est obligatoire.");
+            return;
+        }
+        if (trimmedTitle.length < 2) {
+            setFormError(
+                "Le nom de la dépense doit contenir au moins 2 caractères."
+            );
+            return;
+        }
+        if (trimmedTitle.length > 255) {
+            setFormError(
+                "Le nom de la dépense ne doit pas dépasser 255 caractères."
+            );
             return;
         }
         if (!amount || Number(amount) <= 0) {
