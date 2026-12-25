@@ -21,6 +21,7 @@ const EXPENSE_CATEGORIES = [
 ];
 
 const CURRENCIES = ["DZD", "EUR", "USD"];
+const SPLIT_TOLERANCE = 0.01;
 
 function formatMoney(value, currency = "DZD") {
     const num = Number(value || 0);
@@ -403,6 +404,46 @@ function ExpensesTab({ group, currentUserId, onFinanceChanged }) {
         }, 0);
     }, [members, selectedParticipants, customShares]);
 
+    const customSplitSummary = useMemo(() => {
+        const totalAmount = Number(amount || 0);
+        const hasValidTotal = Number.isFinite(totalAmount) && totalAmount > 0;
+        const remaining = totalAmount - customShareSumPreview;
+
+        if (!hasValidTotal) {
+            return {
+                totalAmount: 0,
+                remaining: -customShareSumPreview,
+                status: "no-amount",
+                message: "Saisissez d'abord le montant total de la dépense.",
+            };
+        }
+
+        if (Math.abs(remaining) <= SPLIT_TOLERANCE) {
+            return {
+                totalAmount,
+                remaining: 0,
+                status: "complete",
+                message: "Répartition complète.",
+            };
+        }
+
+        if (remaining < -SPLIT_TOLERANCE) {
+            return {
+                totalAmount,
+                remaining,
+                status: "exceeded",
+                message: `Dépassement de ${Math.abs(remaining).toFixed(2)} ${currency} par rapport au montant total.`,
+            };
+        }
+
+        return {
+            totalAmount,
+            remaining,
+            status: "insufficient",
+            message: `Il reste ${remaining.toFixed(2)} ${currency} à répartir.`,
+        };
+    }, [amount, customShareSumPreview, currency]);
+
     const handleFormSubmit = async (e) => {
         e.preventDefault();
         setFormError("");
@@ -447,6 +488,43 @@ function ExpensesTab({ group, currentUserId, onFinanceChanged }) {
         if (participantIds.length === 0) {
             setFormError("Sélectionnez au moins un participant.");
             return;
+        }
+
+        if (splitType === "custom") {
+            const totalAmount = Number(amount);
+            const hasInvalidShare = participantIds.some((uid) => {
+                const raw = customShares[uid];
+                const val = Number(raw);
+                return raw === "" || raw === undefined || !Number.isFinite(val) || val <= 0;
+            });
+
+            if (hasInvalidShare) {
+                setFormError(
+                    "Chaque participant sélectionné doit avoir une part personnalisée supérieure à zéro."
+                );
+                return;
+            }
+
+            const remaining = totalAmount - customShareSumPreview;
+            if (remaining < -SPLIT_TOLERANCE) {
+                setFormError(
+                    `Le total des parts personnalisées (${customShareSumPreview.toFixed(
+                        2
+                    )} ${currency}) dépasse le montant de la dépense (${totalAmount.toFixed(
+                        2
+                    )} ${currency}).`
+                );
+                return;
+            }
+
+            if (remaining > SPLIT_TOLERANCE) {
+                setFormError(
+                    `La répartition est incomplète : il reste ${remaining.toFixed(
+                        2
+                    )} ${currency} à répartir.`
+                );
+                return;
+            }
         }
 
         const formData = new FormData();
@@ -1169,7 +1247,10 @@ function ExpensesTab({ group, currentUserId, onFinanceChanged }) {
                                     className={`groups-filter-pill ${
                                         splitType === "equal" ? "is-active" : ""
                                     }`}
-                                    onClick={() => setSplitType("equal")}
+                                    onClick={() => {
+                                        setSplitType("equal");
+                                        if (formError) setFormError("");
+                                    }}
                                 >
                                     Répartir équitablement
                                 </button>
@@ -1178,7 +1259,10 @@ function ExpensesTab({ group, currentUserId, onFinanceChanged }) {
                                     className={`groups-filter-pill ${
                                         splitType === "custom" ? "is-active" : ""
                                     }`}
-                                    onClick={() => setSplitType("custom")}
+                                    onClick={() => {
+                                        setSplitType("custom");
+                                        if (formError) setFormError("");
+                                    }}
                                 >
                                     Répartition personnalisée
                                 </button>
@@ -1186,10 +1270,40 @@ function ExpensesTab({ group, currentUserId, onFinanceChanged }) {
                         </div>
 
                         {splitType === "custom" && (
-                            <span className="finance-meta-text">
-                                Total réparti : {customShareSumPreview.toFixed(2)} /{" "}
-                                {Number(amount || 0).toFixed(2)} {currency}
-                            </span>
+                            <div
+                                className={`expense-split-summary is-${customSplitSummary.status}`}
+                                aria-live="polite"
+                            >
+                                <div className="expense-split-summary-row">
+                                    <span>
+                                        Total réparti :{" "}
+                                        <strong>
+                                            {customShareSumPreview.toFixed(2)}{" "}
+                                            {currency}
+                                        </strong>{" "}
+                                        /{" "}
+                                        {customSplitSummary.totalAmount.toFixed(
+                                            2
+                                        )}{" "}
+                                        {currency}
+                                    </span>
+                                    <span>
+                                        Montant restant :{" "}
+                                        <strong>
+                                            {customSplitSummary.remaining.toFixed(
+                                                2
+                                            )}{" "}
+                                            {currency}
+                                        </strong>
+                                    </span>
+                                </div>
+                                <span className="expense-split-status">
+                                    {customSplitSummary.status === "complete"
+                                        ? "✓ "
+                                        : ""}
+                                    {customSplitSummary.message}
+                                </span>
+                            </div>
                         )}
 
                         <div className="expense-member-checks">
@@ -1215,12 +1329,15 @@ function ExpensesTab({ group, currentUserId, onFinanceChanged }) {
                                                 min="0.01"
                                                 className="form-input expense-inline-amount"
                                                 value={customShares[m.id] || ""}
-                                                onChange={(e) =>
+                                                onChange={(e) => {
                                                     setCustomShares((prev) => ({
                                                         ...prev,
                                                         [m.id]: e.target.value,
-                                                    }))
-                                                }
+                                                    }));
+                                                    if (formError) {
+                                                        setFormError("");
+                                                    }
+                                                }}
                                                 placeholder="0.00"
                                                 aria-label={`Part de ${m.name}`}
                                             />
