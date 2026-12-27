@@ -8,9 +8,12 @@ import EmptyState from "../../components/common/EmptyState";
 import Input from "../../components/common/Input";
 import Loading from "../../components/common/Loading";
 import Modal from "../../components/common/Modal";
+import BalancesTab from "../../components/groups/BalancesTab";
 import ExpensesTab from "../../components/groups/ExpensesTab";
+import SettlementsTab from "../../components/groups/SettlementsTab";
 import { useAuth } from "../../hooks/useAuth";
 import { useGroups } from "../../context/GroupsContext";
+import financeService from "../../services/financeService";
 import groupsService from "../../services/groupsService";
 import "./GroupDetails.css";
 
@@ -89,7 +92,11 @@ function GroupDetails() {
     const [isActionLoading, setIsActionLoading] = useState(false);
     const [isInviteCopied, setIsInviteCopied] = useState(false);
 
-    const balances = null;
+    const [balances, setBalances] = useState(null);
+    const [balancesLoading, setBalancesLoading] = useState(false);
+    const [balancesError, setBalancesError] = useState("");
+    const [financeRefreshKey, setFinanceRefreshKey] = useState(0);
+    const [prefillDebt, setPrefillDebt] = useState(null);
 
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
     const [editForm, setEditForm] = useState({
@@ -158,7 +165,40 @@ function GroupDetails() {
 
     const handleFinanceChanged = useCallback(() => {
         setReloadKey((prev) => prev + 1);
+        setFinanceRefreshKey((prev) => prev + 1);
     }, []);
+
+    useEffect(() => {
+        if (!group?.id) return;
+        let isMounted = true;
+
+        async function fetchBalances() {
+            setBalancesLoading(true);
+            setBalancesError("");
+            try {
+                const data = await financeService.getBalances(group.id);
+                if (isMounted) {
+                    setBalances(data);
+                }
+            } catch (err) {
+                if (isMounted) {
+                    setBalancesError(
+                        err?.message || "Impossible de calculer les soldes."
+                    );
+                }
+            } finally {
+                if (isMounted) {
+                    setBalancesLoading(false);
+                }
+            }
+        }
+
+        fetchBalances();
+
+        return () => {
+            isMounted = false;
+        };
+    }, [group?.id, financeRefreshKey]);
 
     const openSettingsModal = () => {
         if (!group) return;
@@ -946,13 +986,33 @@ function GroupDetails() {
                     />
                 )}
 
-                {(activeTab === "balances" ||
-                    activeTab === "settlements" ||
-                    activeTab === "history") && (
+                {activeTab === "balances" && (
+                    <BalancesTab
+                        balances={balances}
+                        isLoading={balancesLoading}
+                        error={balancesError}
+                        currentUserId={user?.id}
+                        onDeclareSuggested={(debt) => {
+                            setPrefillDebt(debt);
+                            setActiveTab("settlements");
+                        }}
+                    />
+                )}
+
+                {activeTab === "settlements" && (
+                    <SettlementsTab
+                        group={group}
+                        currentUserId={user?.id}
+                        prefillDebt={prefillDebt}
+                        onFinanceChanged={handleFinanceChanged}
+                    />
+                )}
+
+                {activeTab === "history" && (
                     <section className="group-section-card">
                         <EmptyState
                             title="Module à venir"
-                            description="Cette section (soldes, remboursements et historique) sera disponible dans la prochaine étape."
+                            description="L'historique des activités sera disponible dans la prochaine étape."
                         />
                     </section>
                 )}
