@@ -100,7 +100,7 @@ class DashboardController extends Controller
         $monthlyExpenses = [];
         $categoriesBreakdown = [];
 
-        $sixMonthsStart = $now->subMonths(5)->startOfMonth()->format('Y-m-d');
+        $sixMonthsStart = $now->startOfMonth()->subMonths(5)->format('Y-m-d');
 
         $recentSixMonthExpenses = $groupIds === []
             ? collect()
@@ -111,7 +111,7 @@ class DashboardController extends Controller
 
         $monthBuckets = [];
         for ($i = 5; $i >= 0; $i--) {
-            $m = $now->subMonths($i);
+            $m = $now->startOfMonth()->subMonths($i);
             $key = $m->format('Y-m');
             $monthBuckets[$key] = [
                 'key' => $key,
