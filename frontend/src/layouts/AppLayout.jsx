@@ -3,6 +3,7 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import Avatar from "../components/common/Avatar";
 import { useAuth } from "../hooks/useAuth";
 import { useGroups } from "../context/GroupsContext";
+import notificationsService from "../services/notificationsService";
 import "./AppLayout.css";
 
 function LogoMark() {
@@ -133,14 +134,52 @@ function AppLayout({
     const notifDropdownRef = useRef(null);
 
     const loadUnreadCount = useCallback(async () => {
-        setUnreadCount(0);
-    }, []);
+        if (!user?.id) return;
+        try {
+            const count = await notificationsService.getUnreadCount();
+            setUnreadCount(count);
+        } catch {
+            // Silent fail on background count check
+        }
+    }, [user?.id]);
 
     const loadNotificationsList = useCallback(async () => {
-        setNotifLoading(false);
+        if (!user?.id) return;
+        setNotifLoading(true);
         setNotifError("");
-        setNotifications([]);
-    }, []);
+        try {
+            const res = await notificationsService.getNotifications(1, 15);
+            setNotifications(res?.data || []);
+        } catch (err) {
+            setNotifError(
+                err?.message || "Impossible de charger les notifications."
+            );
+        } finally {
+            setNotifLoading(false);
+        }
+    }, [user?.id]);
+
+    useEffect(() => {
+        if (!user?.id) return;
+        let isMounted = true;
+
+        async function fetchCount() {
+            try {
+                const count = await notificationsService.getUnreadCount();
+                if (isMounted) {
+                    setUnreadCount(count);
+                }
+            } catch {
+                // Silent fail on background count check
+            }
+        }
+
+        fetchCount();
+
+        return () => {
+            isMounted = false;
+        };
+    }, [user?.id]);
 
     useEffect(() => {
         if (!notifOpen) return;
@@ -170,12 +209,15 @@ function AppLayout({
     const handleMarkAsRead = async (notif, event) => {
         event?.stopPropagation();
         if (notif.is_read) return;
-        setNotifications((prev) =>
-            prev.map((item) =>
-                item.id === notif.id ? { ...item, is_read: true } : item
-            )
-        );
-        setUnreadCount((prev) => Math.max(0, prev - 1));
+        try {
+            const updated = await notificationsService.markAsRead(notif.id);
+            setNotifications((prev) =>
+                prev.map((item) => (item.id === notif.id ? updated : item))
+            );
+            setUnreadCount((prev) => Math.max(0, prev - 1));
+        } catch {
+            // Ignore transient error
+        }
     };
 
     const handleNotificationClick = async (notif) => {
@@ -189,10 +231,15 @@ function AppLayout({
     };
 
     const handleMarkAllAsRead = async () => {
-        setNotifications((prev) =>
-            prev.map((item) => ({ ...item, is_read: true }))
-        );
-        setUnreadCount(0);
+        try {
+            await notificationsService.markAllAsRead();
+            setNotifications((prev) =>
+                prev.map((item) => ({ ...item, is_read: true }))
+            );
+            setUnreadCount(0);
+        } catch {
+            setNotifError("Impossible de marquer toutes les notifications comme lues.");
+        }
     };
 
     const displayName =

@@ -10,6 +10,7 @@ import CreateGroupModal from "../../components/groups/CreateGroupModal";
 import { useAuth } from "../../hooks/useAuth";
 import { useGroups } from "../../context/GroupsContext";
 import dashboardService from "../../services/dashboardService";
+import financeService from "../../services/financeService";
 import "./Dashboard.css";
 
 function formatDzd(value) {
@@ -222,14 +223,37 @@ function Dashboard() {
 
     const handleSettlementResponse = async (settlement, action) => {
         setRespondingId(settlement.id);
-        setActionFeedback({
-            type: "error",
-            message:
-                action === "confirm" || action === "refuse"
-                    ? "La gestion des remboursements sera disponible dans une prochaine étape."
-                    : "",
-        });
-        setRespondingId(null);
+        setActionFeedback(null);
+        try {
+            if (action === "confirm") {
+                await financeService.confirmSettlement(
+                    settlement.group_id,
+                    settlement.id
+                );
+                setActionFeedback({
+                    type: "success",
+                    message: "Remboursement confirmé.",
+                });
+            } else {
+                await financeService.refuseSettlement(
+                    settlement.group_id,
+                    settlement.id
+                );
+                setActionFeedback({
+                    type: "success",
+                    message: "Remboursement refusé.",
+                });
+            }
+            refreshDashboard();
+        } catch (err) {
+            setActionFeedback({
+                type: "error",
+                message:
+                    err?.message || "Impossible de traiter ce remboursement.",
+            });
+        } finally {
+            setRespondingId(null);
+        }
     };
 
     const handleCreateGroup = async (groupInput) => {
