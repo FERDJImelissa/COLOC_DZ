@@ -8,6 +8,7 @@ import EmptyState from "../../components/common/EmptyState";
 import Input from "../../components/common/Input";
 import Loading from "../../components/common/Loading";
 import Modal from "../../components/common/Modal";
+import ActivityTab from "../../components/groups/ActivityTab";
 import BalancesTab from "../../components/groups/BalancesTab";
 import ExpensesTab from "../../components/groups/ExpensesTab";
 import SettlementsTab from "../../components/groups/SettlementsTab";
@@ -92,6 +93,7 @@ function GroupDetails() {
     const [isActionLoading, setIsActionLoading] = useState(false);
     const [isInviteCopied, setIsInviteCopied] = useState(false);
 
+    // Phase 3 financial state
     const [balances, setBalances] = useState(null);
     const [balancesLoading, setBalancesLoading] = useState(false);
     const [balancesError, setBalancesError] = useState("");
@@ -163,11 +165,6 @@ function GroupDetails() {
         setReloadKey((prev) => prev + 1);
     }, []);
 
-    const handleFinanceChanged = useCallback(() => {
-        setReloadKey((prev) => prev + 1);
-        setFinanceRefreshKey((prev) => prev + 1);
-    }, []);
-
     useEffect(() => {
         if (!group?.id) return;
         let isMounted = true;
@@ -199,6 +196,10 @@ function GroupDetails() {
             isMounted = false;
         };
     }, [group?.id, financeRefreshKey]);
+
+    const handleFinanceChanged = useCallback(() => {
+        setFinanceRefreshKey((prev) => prev + 1);
+    }, []);
 
     const openSettingsModal = () => {
         if (!group) return;
@@ -1004,17 +1005,16 @@ function GroupDetails() {
                         group={group}
                         currentUserId={user?.id}
                         prefillDebt={prefillDebt}
+                        onClearPrefill={() => setPrefillDebt(null)}
                         onFinanceChanged={handleFinanceChanged}
                     />
                 )}
 
                 {activeTab === "history" && (
-                    <section className="group-section-card">
-                        <EmptyState
-                            title="Module à venir"
-                            description="L'historique des activités sera disponible dans la prochaine étape."
-                        />
-                    </section>
+                    <ActivityTab
+                        groupId={group.id}
+                        refreshTrigger={financeRefreshKey}
+                    />
                 )}
             </div>
 
